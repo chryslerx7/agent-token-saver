@@ -1,10 +1,12 @@
+import os
 import subprocess
 import time
 import urllib.request
 from playwright.sync_api import sync_playwright
 
 # === EDITABLE SETTINGS ===
-DEV_CMD = ["npm", "run", "dev"]
+NPM = ["cmd", "/c", "npm"] if os.name == "nt" else ["npm"]
+DEV_CMD = NPM + ["run", "dev"]
 APP_URL = "http://localhost:5173"
 WAIT_SECONDS = 30
 # =========================
@@ -21,7 +23,7 @@ def wait_for_server(url, timeout):
 
 def run_verification():
     # 1. Run build/lint check first (catches TypeScript/syntax errors fast)
-    build = subprocess.run(["npm", "run", "build"], capture_output=True, text=True)
+    build = subprocess.run(NPM + ["run", "build"], capture_output=True, text=True)
     if build.returncode != 0:
         print("BUILD_FAILED:")
         print(build.stderr[-1000:] or build.stdout[-1000:])
@@ -43,7 +45,8 @@ def run_verification():
             page.on("pageerror", lambda err: errors.append(f"PAGE_ERROR: {err}"))
             page.on("console", lambda msg: errors.append(f"CONSOLE_ERROR: {msg.text}") if msg.type == "error" else None)
 
-            response = page.goto(APP_URL, wait_until="networkidle")
+            response = page.goto(APP_URL, wait_until="load")
+            page.wait_for_timeout(2000)
             if response and response.status >= 400:
                 errors.append(f"HTTP_ERROR: Status {response.status}")
 
